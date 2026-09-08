@@ -355,8 +355,12 @@ map.on('refresh', () => updateMapContents());
 map.on('resize', () => updateMapContents());
 
 // GPS location for smartphone use
-var gps = new L.Control.Gps({
-  autoCenter: true
+var gps = L.control.locate({
+  keepCurrentZoomLevel: true,
+  showCompass: false,
+  showPopup: false,
+  clickBehavior: {inViewNotFollowing: 'setView'},
+  strings: {title: 'Center map on your location'}
 }).addTo(map);
 
 function updateSidebars(featureData) {

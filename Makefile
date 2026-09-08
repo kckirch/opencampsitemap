@@ -1,8 +1,9 @@
 LEAFLET_VERSION = 1.9.4
+LOCATECONTROL_VERSION = 0.90.1
 
 CONTAINERNAME=campmap-srv
 
-all: lang markers other-icons/favicon.ico leaflet sidebar-v2/css/leaflet-sidebar.css fonts cbuild
+all: lang markers other-icons/favicon.ico leaflet leaflet-plugins/locatecontrol sidebar-v2/css/leaflet-sidebar.css fonts cbuild
 
 lang markers:
 	$(MAKE) -C $@
@@ -19,6 +20,16 @@ leaflet@$(LEAFLET_VERSION)/leaflet.css: leaflet-$(LEAFLET_VERSION).zip
 
 leaflet: leaflet@$(LEAFLET_VERSION)/leaflet.css
 	ln -sf leaflet@$(LEAFLET_VERSION)/dist leaflet
+
+leaflet-locatecontrol-$(LOCATECONTROL_VERSION).zip:
+	wget -O $@ https://github.com/domoritz/leaflet-locatecontrol/archive/refs/tags/v$(LOCATECONTROL_VERSION).zip
+
+leaflet-plugins/leaflet-locatecontrol-$(LOCATECONTROL_VERSION)/dist/L.Control.Locate.min.js: leaflet-locatecontrol-$(LOCATECONTROL_VERSION).zip
+	unzip -d leaflet-plugins $< 'leaflet-locatecontrol-$(LOCATECONTROL_VERSION)/dist/*' 'leaflet-locatecontrol-$(LOCATECONTROL_VERSION)/LICENSE.md'
+	touch $@
+
+leaflet-plugins/locatecontrol: leaflet-plugins/leaflet-locatecontrol-$(LOCATECONTROL_VERSION)/dist/L.Control.Locate.min.js
+	ln -sfn leaflet-locatecontrol-$(LOCATECONTROL_VERSION) $@
 
 sidebar-v2/css/leaflet-sidebar.css:
 	git clone https://github.com/turbo87/sidebar-v2/
