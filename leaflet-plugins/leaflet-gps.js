@@ -61,6 +61,7 @@ L.Control.Gps = L.Control.extend({
 		this._errorFunc = this.options.callErr || this.showAlert;
 		this._isActive = false;
 		this._isLoading = false;
+		this._isFollowing = false;
 		this._currentLocation = null;	//store last location
 	},
 
@@ -87,6 +88,8 @@ L.Control.Gps = L.Control.extend({
 		//	this._accuracyCircle = new L.Circle([0,0], this.options.style);
 
 		this._map
+			.on('dragstart', this._pauseFollowing, this)
+			.on('keydown', this._pauseFollowing, this)
 			.on('locationfound', this._drawGps, this)
 			.on('locationerror', this._errorGps, this);
 
@@ -99,15 +102,30 @@ L.Control.Gps = L.Control.extend({
 	onRemove: function(map) {
 		this.deactivate();
 
-		map.off('locationfound', this._drawGps, this)
+		map.off('dragstart', this._pauseFollowing, this)
+		   .off('keydown', this._pauseFollowing, this)
+		   .off('locationfound', this._drawGps, this)
 		   .off('locationerror', this._errorGps, this);
 	},
 
 	_switchGps: function() {
-		if(this._isActive || this._isLoading)
+		if(this._isLoading || (this._isActive && (!this.options.autoCenter || this._isFollowing)))
 			this.deactivate();
 		else
 			this.activate();
+	},
+
+	_pauseFollowing: function(e) {
+		if(!this._isActive || !this.options.autoCenter)
+			return;
+		if(e.type === 'keydown') {
+			var key = e.originalEvent;
+			if(key.altKey || key.ctrlKey || key.metaKey || key.keyCode < 37 || key.keyCode > 40)
+				return;
+		}
+		// Keep updating the location marker without overriding manual panning.
+		this._isFollowing = false;
+		L.DomUtil.removeClass(this._button, 'active');
 	},
 
 	getLocation: function() {	//get last location
@@ -116,25 +134,21 @@ L.Control.Gps = L.Control.extend({
 
 	activate: function() {
 
+		this._isFollowing = this.options.autoCenter;
+		if(this._isActive) {
+			if(!this._isLoading && this._isFollowing) {
+				L.DomUtil.addClass(this._button, 'active');
+				this._map.panTo(this._currentLocation);
+			}
+			return;
+		}
+
 		this._isActive = true;
 		this._isLoading = true;
 		this._map.addLayer( this._gpsMarker );
 
 		L.DomUtil.addClass(this._button, 'loading');
 		
-		this._map.once('locationfound', function(e) {
-			
-			L.DomUtil.removeClass(this._button, 'loading');
-			L.DomUtil.removeClass(this._button, 'disabled');
-			L.DomUtil.addClass(this._button, 'active');
-
-			this._isLoading = false;
-			
-			if(this.options.autoCenter)
-				this._map.setView(e.latlng, this.options.maxZoom || this._map.getZoom());
-
-		}, this);
-
 		this._map.locate({
 			enableHighAccuracy: false,
 			watch: true,
@@ -147,6 +161,7 @@ L.Control.Gps = L.Control.extend({
 		
 		this._isActive = false;
 		this._isLoading = false;
+		this._isFollowing = false;
 		
 		L.DomUtil.removeClass(this._button, 'active');
 		L.DomUtil.removeClass(this._button, 'loading');
@@ -162,13 +177,28 @@ L.Control.Gps = L.Control.extend({
 	},
 
 	_drawGps: function(e) {
+		if(!this._isActive)
+			return;
+		var firstLocation = this._isLoading;
+		if(firstLocation) {
+			L.DomUtil.removeClass(this._button, 'loading');
+			L.DomUtil.removeClass(this._button, 'disabled');
+			if(!this.options.autoCenter || this._isFollowing)
+				L.DomUtil.addClass(this._button, 'active');
+			this._isLoading = false;
+		}
+
 		//TODO use e.accuracy for gps circle radius/color
 		this._currentLocation = this.options.transform(e.latlng);
 		
 		this._gpsMarker.setLatLng(this._currentLocation);
 
-		if(this.options.autoCenter)
-			this._map.panTo(e.latlng);
+		if(this._isFollowing) {
+			if(firstLocation)
+				this._map.setView(e.latlng, this.options.maxZoom || this._map.getZoom());
+			else
+				this._map.panTo(e.latlng);
+		}
 
 	//    	if(this._gpsMarker.accuracyCircle)
 	//    		this._gpsMarker.accuracyCircle.setRadius((e.accuracy / 2).toFixed(0));
